@@ -1,0 +1,17 @@
+FROM ros:jazzy-ros-base-noble
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ros-jazzy-rosbridge-server \
+    ros-jazzy-robot-state-publisher \
+    ros-jazzy-xacro \
+    python3-pytest \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /ws
+COPY ros2_ws /ws/ros2_ws
+COPY docs/parity_golden.json /ws/docs/parity_golden.json
+
+RUN . /opt/ros/jazzy/setup.sh && cd /ws/ros2_ws && colcon build
+
+EXPOSE 9090 8765
+CMD ["/bin/bash", "-c", "source /opt/ros/jazzy/setup.bash && source /ws/ros2_ws/install/setup.bash && ros2 launch playground_bringup bringup.launch.py"]

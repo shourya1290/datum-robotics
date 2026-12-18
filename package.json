@@ -1,0 +1,28 @@
+{
+  "name": "datum-robotics",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=apps/legs",
+    "dev:legs": "npm run dev --workspace=apps/legs",
+    "dev:arm": "npm run dev --workspace=apps/arm",
+    "hermes": "node packages/ros-link/src/hermes-server.mjs",
+    "build": "npm run build --workspaces --if-present",
+    "test": "vitest run",
+    "lint": "eslint apps packages"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.22.0",
+    "@types/three": "^0.174.0",
+    "eslint": "^9.22.0",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.26.1",
+    "vite": "^6.2.2",
+    "vitest": "^3.0.9"
+  }
+}

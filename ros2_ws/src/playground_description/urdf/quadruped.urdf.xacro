@@ -1,0 +1,101 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="quad12_pacer">
+  <xacro:property name="hip_y" value="0.06"/>
+  <xacro:property name="thigh_len" value="0.18"/>
+  <xacro:property name="shin_len" value="0.18"/>
+
+  <material name="chassis_paper">
+    <color rgba="0.80 0.77 0.72 1.0"/>
+  </material>
+  <material name="joint_orange">
+    <color rgba="0.85 0.31 0.12 1.0"/>
+  </material>
+  <material name="limb_graphite">
+    <color rgba="0.30 0.33 0.37 1.0"/>
+  </material>
+
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.42 0.16 0.065"/>
+      </geometry>
+      <material name="chassis_paper"/>
+    </visual>
+    <visual>
+      <origin xyz="0.17 0 0.04" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.05 0.08 0.015"/>
+      </geometry>
+      <material name="joint_orange"/>
+    </visual>
+  </link>
+
+  <xacro:macro name="quad_leg" params="prefix x y side_sign">
+    <joint name="${prefix}_abduction_joint" type="revolute">
+      <parent link="base_link"/>
+      <child link="${prefix}_hip_link"/>
+      <origin xyz="${x} ${y} 0" rpy="0 0 0"/>
+      <axis xyz="1 0 0"/>
+      <limit lower="-0.9" upper="0.9" effort="20" velocity="6.0"/>
+    </joint>
+
+    <link name="${prefix}_hip_link">
+      <visual>
+        <origin xyz="0 ${side_sign * hip_y / 2} 0" rpy="1.570796 0 0"/>
+        <geometry>
+          <cylinder radius="0.022" length="${hip_y}"/>
+        </geometry>
+        <material name="joint_orange"/>
+      </visual>
+    </link>
+
+    <joint name="${prefix}_hip_joint" type="revolute">
+      <parent link="${prefix}_hip_link"/>
+      <child link="${prefix}_thigh_link"/>
+      <origin xyz="0 ${side_sign * hip_y} 0" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <limit lower="-1.8" upper="1.8" effort="20" velocity="6.0"/>
+    </joint>
+
+    <link name="${prefix}_thigh_link">
+      <visual>
+        <origin xyz="0 0 ${-thigh_len / 2}" rpy="0 0 0"/>
+        <geometry>
+          <cylinder radius="0.018" length="${thigh_len}"/>
+        </geometry>
+        <material name="chassis_paper"/>
+      </visual>
+    </link>
+
+    <joint name="${prefix}_knee_joint" type="revolute">
+      <parent link="${prefix}_thigh_link"/>
+      <child link="${prefix}_shin_link"/>
+      <origin xyz="0 0 ${-thigh_len}" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <limit lower="-2.6" upper="2.6" effort="20" velocity="6.0"/>
+    </joint>
+
+    <link name="${prefix}_shin_link">
+      <visual>
+        <origin xyz="0 0 ${-shin_len / 2}" rpy="0 0 0"/>
+        <geometry>
+          <cylinder radius="0.013" length="${shin_len}"/>
+        </geometry>
+        <material name="limb_graphite"/>
+      </visual>
+      <visual>
+        <origin xyz="0 0 ${-shin_len}" rpy="0 0 0"/>
+        <geometry>
+          <sphere radius="0.016"/>
+        </geometry>
+        <material name="joint_orange"/>
+      </visual>
+    </link>
+  </xacro:macro>
+
+  <xacro:quad_leg prefix="fl" x="0.18" y="0.08" side_sign="1"/>
+  <xacro:quad_leg prefix="fr" x="0.18" y="-0.08" side_sign="-1"/>
+  <xacro:quad_leg prefix="rl" x="-0.18" y="0.08" side_sign="1"/>
+  <xacro:quad_leg prefix="rr" x="-0.18" y="-0.08" side_sign="-1"/>
+</robot>

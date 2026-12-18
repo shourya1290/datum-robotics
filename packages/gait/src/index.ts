@@ -1,0 +1,77 @@
+export { FIXED_TIMESTEP, FixedTimestepLoop } from './loop.js';
+export { createSeededRng } from './prng.js';
+export {
+  DEFAULT_HEXAPOD_LIMITS,
+  computeGaitTiming,
+  evaluateStanceLine,
+  evaluateSwingBezier,
+  type GaitLimits,
+  type GaitTimingResult,
+} from './trajectory.js';
+export {
+  HEXAPOD_LEG_DIMS,
+  HEXAPOD_MOUNTS,
+  HEX_GAIT_PRESETS,
+  RIPPLE_PHASES,
+  TRIPOD_PHASES,
+  WAVE_PHASES,
+  createHexapodState,
+  stepHexapod,
+  type HexGaitName,
+  type HexLegId,
+  type HexLegMount,
+  type HexapodControlParams,
+  type HexapodLegOutput,
+  type HexapodState,
+  type HexapodStepOutput,
+} from './hexapod.js';
+export {
+  QUADRUPED_LEG_DIMS,
+  QUADRUPED_LIMITS,
+  QUADRUPED_MOUNTS,
+  QUAD_GAIT_PRESETS,
+  QUAD_TROT_PHASES,
+  QUAD_WALK_PHASES,
+  createQuadrupedState,
+  stepQuadruped,
+  type QuadGaitName,
+  type QuadLegId,
+  type QuadLegMount,
+  type QuadrupedControlParams,
+  type QuadrupedLegOutput,
+  type QuadrupedState,
+  type QuadrupedStepOutput,
+} from './quadruped.js';
+export {
+  computeSupportStability,
+  convexHull2D,
+  type Point2D,
+  type StabilityStatus,
+  type SupportStability,
+} from './stability.js';
+export {
+  createTerrainStream,
+  DEFAULT_TERRAIN_CONFIG,
+  fitPlaneToFeet,
+  generateTerrainBlocks,
+  sampleTerrain,
+  sampleTerrainStream,
+  TERRAIN_STREAM_CONFIG,
+  updateTerrainStream,
+  type FittedBodyPlane,
+  type TerrainBlock,
+  type TerrainChunk,
+  type TerrainConfig,
+  type TerrainKind,
+  type TerrainSample,
+  type TerrainStreamState,
+} from './terrain.js';
+export {
+  createHumanoidState,
+  pushHumanoid,
+  stepHumanoid,
+  type Footstep,
+  type HumanoidControlParams,
+  type HumanoidState,
+  type HumanoidStepOutput,
+} from './humanoid.js';

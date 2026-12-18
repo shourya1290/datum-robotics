@@ -1,0 +1,103 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="hex18_strider">
+  <xacro:property name="coxa_len" value="0.06"/>
+  <xacro:property name="femur_len" value="0.14"/>
+  <xacro:property name="tibia_len" value="0.20"/>
+
+  <material name="chassis_paper">
+    <color rgba="0.80 0.77 0.72 1.0"/>
+  </material>
+  <material name="joint_orange">
+    <color rgba="0.85 0.31 0.12 1.0"/>
+  </material>
+  <material name="limb_graphite">
+    <color rgba="0.30 0.33 0.37 1.0"/>
+  </material>
+
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.32 0.18 0.055"/>
+      </geometry>
+      <material name="chassis_paper"/>
+    </visual>
+    <visual>
+      <origin xyz="0.13 0 0.032" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.04 0.08 0.015"/>
+      </geometry>
+      <material name="joint_orange"/>
+    </visual>
+  </link>
+
+  <xacro:macro name="hex_leg" params="prefix x y yaw">
+    <joint name="${prefix}_coxa_joint" type="revolute">
+      <parent link="base_link"/>
+      <child link="${prefix}_coxa_link"/>
+      <origin xyz="${x} ${y} 0" rpy="0 0 ${yaw}"/>
+      <axis xyz="0 0 1"/>
+      <limit lower="-1.4" upper="1.4" effort="12" velocity="6.0"/>
+    </joint>
+
+    <link name="${prefix}_coxa_link">
+      <visual>
+        <origin xyz="${coxa_len / 2} 0 0" rpy="0 1.570796 0"/>
+        <geometry>
+          <cylinder radius="0.018" length="${coxa_len}"/>
+        </geometry>
+        <material name="joint_orange"/>
+      </visual>
+    </link>
+
+    <joint name="${prefix}_femur_joint" type="revolute">
+      <parent link="${prefix}_coxa_link"/>
+      <child link="${prefix}_femur_link"/>
+      <origin xyz="${coxa_len} 0 0" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <limit lower="-1.6" upper="1.6" effort="12" velocity="6.0"/>
+    </joint>
+
+    <link name="${prefix}_femur_link">
+      <visual>
+        <origin xyz="${femur_len / 2} 0 0" rpy="0 1.570796 0"/>
+        <geometry>
+          <cylinder radius="0.014" length="${femur_len}"/>
+        </geometry>
+        <material name="chassis_paper"/>
+      </visual>
+    </link>
+
+    <joint name="${prefix}_tibia_joint" type="revolute">
+      <parent link="${prefix}_femur_link"/>
+      <child link="${prefix}_tibia_link"/>
+      <origin xyz="${femur_len} 0 0" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <limit lower="-2.4" upper="2.4" effort="12" velocity="6.0"/>
+    </joint>
+
+    <link name="${prefix}_tibia_link">
+      <visual>
+        <origin xyz="${tibia_len / 2} 0 0" rpy="0 1.570796 0"/>
+        <geometry>
+          <cylinder radius="0.010" length="${tibia_len}"/>
+        </geometry>
+        <material name="limb_graphite"/>
+      </visual>
+      <visual>
+        <origin xyz="${tibia_len} 0 0" rpy="0 0 0"/>
+        <geometry>
+          <sphere radius="0.012"/>
+        </geometry>
+        <material name="joint_orange"/>
+      </visual>
+    </link>
+  </xacro:macro>
+
+  <xacro:hex_leg prefix="fl" x="0.14" y="0.09" yaw="0.785398"/>
+  <xacro:hex_leg prefix="ml" x="0.0" y="0.11" yaw="1.570796"/>
+  <xacro:hex_leg prefix="rl" x="-0.14" y="0.09" yaw="2.356194"/>
+  <xacro:hex_leg prefix="fr" x="0.14" y="-0.09" yaw="-0.785398"/>
+  <xacro:hex_leg prefix="mr" x="0.0" y="-0.11" yaw="-1.570796"/>
+  <xacro:hex_leg prefix="rr" x="-0.14" y="-0.09" yaw="-2.356194"/>
+</robot>
