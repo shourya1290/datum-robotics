@@ -735,7 +735,7 @@ function tick(now: number): void {
   }
 
   if (link.kind !== 'local' && link.state === 'live' && Math.floor(now / 100) !== Math.floor((now - frameMs) / 100)) {
-    link.publishCmdVel({ vx: controlValues.speed, vy: 0, wz: turnRad });
+    link.publishCmdVel({ linearX: controlValues.speed, linearY: 0, angularZ: turnRad });
     link.publishGaitParams({
       gait: gaitSelect.value,
       stepLength: controlValues.stepLength,

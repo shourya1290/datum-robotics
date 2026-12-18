@@ -13,6 +13,7 @@
     "dev:arm": "npm run dev --workspace=apps/arm",
     "hermes": "node packages/ros-link/src/hermes-server.mjs",
     "build": "npm run build --workspaces --if-present",
+    "typecheck": "tsc -p tsconfig.base.json --noEmit",
     "test": "vitest run",
     "lint": "eslint apps packages"
   },

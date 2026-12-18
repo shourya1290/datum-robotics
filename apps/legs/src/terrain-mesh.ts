@@ -148,9 +148,9 @@ export class TerrainMeshManager {
   }
 
   setTheme(tokens: ThemeTokens): void {
-    this.mat.color.setHex(tokens.panel);
-    this.edgeMat.color.setHex(tokens.outline);
-    this.iceMat.color.setHex(tokens.amber);
+    this.mat.color.set(tokens.panel);
+    this.edgeMat.color.set(tokens.outline);
+    this.iceMat.color.set(tokens.amber);
   }
 
   clear(): void {
