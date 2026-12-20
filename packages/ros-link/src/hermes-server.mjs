@@ -1,9 +1,38 @@
-/* global Buffer, setInterval, console */
+/* global Buffer, URL, setInterval, console, process */
 import crypto from 'node:crypto';
 import http from 'node:http';
 
-const PORT = 8765;
+const HERMES_WS_PROTOCOL = 'hermes-ws-v1';
+const PORT = Number(process.env.DATUM_HERMES_PORT || 8767);
+const MAX_FRAME_BYTES = 65536;
+const MAX_RECENT_MESSAGES = 100;
+const EXPECTED_TOKEN = (process.env.HERMES_WS_TOKEN || '').trim();
+const EXTRA_ORIGINS = new Set(
+  (process.env.HERMES_ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
+);
 const WS_MAGIC = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+
+function isAllowedOrigin(origin) {
+  if (!origin) return true;
+  if (EXTRA_ORIGINS.has(origin)) return true;
+  try {
+    const u = new URL(origin);
+    return u.hostname === 'localhost' || u.hostname === '127.0.0.1' || u.hostname === '::1';
+  } catch {
+    return false;
+  }
+}
+
+function tokenMatches(supplied) {
+  if (!EXPECTED_TOKEN) return true;
+  if (!supplied) return false;
+  const a = Buffer.from(EXPECTED_TOKEN, 'utf8');
+  const b = Buffer.from(String(supplied), 'utf8');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
 
 /** @type {Set<import('node:net').Socket>} */
 const clients = new Set();
@@ -54,6 +83,11 @@ function decodeWsFrames(buffer) {
       pos += 8;
     }
 
+    if (payloadLen > MAX_FRAME_BYTES) {
+      messages.push({ oversized: true });
+      break;
+    }
+
     const maskOffset = pos;
     if (masked) pos += 4;
     if (pos + payloadLen > buffer.length) break;
@@ -82,6 +116,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(
       JSON.stringify({
+        protocol: HERMES_WS_PROTOCOL,
         status: 'active',
         wsUrl: `ws://localhost:${PORT}`,
         clients: clients.size,
@@ -115,7 +150,7 @@ const server = http.createServer((req, res) => {
   </div>
   <script>
     const ws = new WebSocket('ws://' + location.host);
-    ws.onopen = () => ws.send(JSON.stringify({ type: 'subscribe', channel: 'joint_states' }));
+    ws.onopen = () => ws.send(JSON.stringify({ protocol: 'hermes-ws-v1', type: 'subscribe', channel: 'joint_states' }));
     ws.onmessage = (e) => {
       document.getElementById('log').textContent = e.data;
     };
@@ -129,6 +164,18 @@ const server = http.createServer((req, res) => {
 });
 
 server.on('upgrade', (req, socket) => {
+  const origin = req.headers.origin;
+  if (!isAllowedOrigin(origin)) {
+    socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+    socket.destroy();
+    return;
+  }
+  const reqUrl = new URL(req.url || '/', `http://localhost:${PORT}`);
+  if (reqUrl.searchParams.has('token') || reqUrl.searchParams.has('otp')) {
+    socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+    socket.destroy();
+    return;
+  }
   const key = req.headers['sec-websocket-key'];
   if (!key) {
     socket.destroy();
@@ -150,25 +197,65 @@ server.on('upgrade', (req, socket) => {
     ].join('\r\n'),
   );
 
-  clients.add(socket);
+  let authed = !EXPECTED_TOKEN;
+  if (authed) {
+    clients.add(socket);
+  } else {
+    socket.write(
+      encodeWsTextFrame(
+        JSON.stringify({ protocol: HERMES_WS_PROTOCOL, type: 'auth_required' }),
+      ),
+    );
+  }
   let rxBuf = Buffer.alloc(0);
 
   socket.on('data', (chunk) => {
+    if (rxBuf.length + chunk.length > MAX_FRAME_BYTES * 2) {
+      socket.end();
+      clients.delete(socket);
+      return;
+    }
     rxBuf = Buffer.concat([rxBuf, chunk]);
     const { messages, remaining } = decodeWsFrames(rxBuf);
     rxBuf = remaining;
     for (const msg of messages) {
-      if (msg.close) {
+      if (msg.close || msg.oversized) {
         socket.end();
         clients.delete(socket);
         return;
       }
       if (msg.text) {
+        if (Buffer.byteLength(msg.text, 'utf8') > MAX_FRAME_BYTES) {
+          socket.end();
+          clients.delete(socket);
+          return;
+        }
         recentMessages.push(msg.text);
-        if (recentMessages.length > 20) recentMessages.shift();
+        while (recentMessages.length > MAX_RECENT_MESSAGES) recentMessages.shift();
         try {
           const parsed = JSON.parse(msg.text);
-          if (parsed.type === 'cmd_vel' && typeof parsed.payload?.linearX === 'number') {
+          if (!authed) {
+            if (parsed.type === 'auth' && tokenMatches(parsed.token)) {
+              authed = true;
+              clients.add(socket);
+              socket.write(
+                encodeWsTextFrame(
+                  JSON.stringify({ protocol: HERMES_WS_PROTOCOL, type: 'auth_ok' }),
+                ),
+              );
+            } else {
+              socket.end();
+              return;
+            }
+            continue;
+          }
+          if (parsed.type === 'ping') {
+            socket.write(
+              encodeWsTextFrame(
+                JSON.stringify({ protocol: HERMES_WS_PROTOCOL, type: 'pong', ts: Date.now() / 1000 }),
+              ),
+            );
+          } else if (parsed.type === 'cmd_vel' && typeof parsed.payload?.linearX === 'number') {
             simSpeed = parsed.payload.linearX;
           }
         } catch {
@@ -190,7 +277,8 @@ setInterval(() => {
   const c = Math.cos(simPhase);
   const frame = encodeWsTextFrame(
     JSON.stringify({
-      type: 'joint_states',
+      protocol: HERMES_WS_PROTOCOL,
+      type: 'event',
       channel: 'joint_states',
       payload: {
         name: [

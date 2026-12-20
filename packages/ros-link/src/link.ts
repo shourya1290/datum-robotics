@@ -8,8 +8,12 @@ import type {
   TwistMsg,
 } from './types.js';
 
+export const HERMES_WS_PROTOCOL = 'hermes-ws-v1';
+
 export interface SocketOptions {
   readonly url: string;
+  readonly token?: string;
+  readonly heartbeatIntervalMs?: number;
   readonly initialBackoffMs?: number;
   readonly maxBackoffMs?: number;
   readonly createSocket?: (url: string) => WebSocketLike;
@@ -222,21 +226,84 @@ export class RosbridgeLink extends BaseSocketLink {
   }
 }
 
-/** Connects to a Hermes WebSocket endpoint using structured JSON envelopes. */
+/** Connects to a Hermes WebSocket endpoint using `hermes-ws-v1` JSON envelopes. */
 export class HermesLink extends BaseSocketLink {
   readonly kind: TransportKind = 'hermes';
+  private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+
+  private stopHeartbeat(): void {
+    if (this.heartbeatTimer !== null) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+  }
+
+  override disconnect(): void {
+    this.stopHeartbeat();
+    super.disconnect();
+  }
+
+  private sendAuthAndSubscribe(): void {
+    if (this.options.token) {
+      this.sendJson({
+        protocol: HERMES_WS_PROTOCOL,
+        type: 'auth',
+        token: this.options.token,
+      });
+    }
+    this.sendJson({
+      protocol: HERMES_WS_PROTOCOL,
+      type: 'subscribe',
+      channel: 'joint_states',
+    });
+  }
 
   protected onOpen(): void {
-    this.sendJson({ type: 'subscribe', channel: 'joint_states' });
+    this.sendAuthAndSubscribe();
+    this.stopHeartbeat();
+    const hbMs = this.options.heartbeatIntervalMs ?? 15000;
+    if (hbMs > 0) {
+      this.heartbeatTimer = setInterval(() => {
+        this.sendJson({ protocol: HERMES_WS_PROTOCOL, type: 'ping' });
+      }, hbMs);
+    }
   }
 
   protected onMessage(raw: string): void {
-    const parsed = JSON.parse(raw) as {
+    let parsed: {
+      protocol?: string;
       type?: string;
       channel?: string;
       payload?: Partial<JointStateMsg>;
     };
-    if (parsed.type === 'joint_states' || parsed.channel === 'joint_states') {
+    try {
+      parsed = JSON.parse(raw) as typeof parsed;
+    } catch {
+      return;
+    }
+    if (parsed.type === 'auth_required') {
+      if (this.options.token) {
+        this.sendJson({
+          protocol: HERMES_WS_PROTOCOL,
+          type: 'auth',
+          token: this.options.token,
+        });
+      }
+      return;
+    }
+    if (
+      parsed.type === 'pong' ||
+      parsed.type === 'connected' ||
+      parsed.type === 'subscribed' ||
+      parsed.type === 'auth_ok'
+    ) {
+      return;
+    }
+    if (
+      (parsed.type === 'event' && parsed.channel === 'joint_states') ||
+      parsed.type === 'joint_states' ||
+      parsed.channel === 'joint_states'
+    ) {
       const p = parsed.payload ?? {};
       const msg: JointStateMsg = {
         name: p.name ?? [],
@@ -249,14 +316,14 @@ export class HermesLink extends BaseSocketLink {
   }
 
   publishCmdVel(msg: TwistMsg): void {
-    this.sendJson({ type: 'cmd_vel', payload: msg });
+    this.sendJson({ protocol: HERMES_WS_PROTOCOL, type: 'cmd_vel', channel: 'cmd_vel', payload: msg });
   }
 
   publishGaitParams(params: GaitParamsMsg): void {
-    this.sendJson({ type: 'gait_params', payload: params });
+    this.sendJson({ protocol: HERMES_WS_PROTOCOL, type: 'gait_params', channel: 'gait_params', payload: params });
   }
 
   publishArmTarget(pose: PoseStampedMsg): void {
-    this.sendJson({ type: 'arm_target', payload: pose });
+    this.sendJson({ protocol: HERMES_WS_PROTOCOL, type: 'arm_target', channel: 'arm_target', payload: pose });
   }
 }

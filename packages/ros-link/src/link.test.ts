@@ -59,24 +59,43 @@ describe('ros-link', () => {
     });
   });
 
-  it('frames hermes subscribe and joint_states messages', () => {
+  it('frames hermes-ws-v1 auth, subscribe, cmd_vel, and event envelopes', () => {
     const sock = new MockSocket();
-    const link = new HermesLink({ url: 'ws://localhost:8765', createSocket: () => sock });
+    const link = new HermesLink({
+      url: 'ws://localhost:8765/ws/hermes-v1',
+      token: 'tok-123',
+      heartbeatIntervalMs: 0,
+      createSocket: () => sock,
+    });
     const positions: number[] = [];
     link.onJointStates((m) => positions.push(...m.position));
     link.connect();
     sock.onopen?.();
+    link.publishCmdVel({ linearX: 0.3, linearY: 0, angularZ: 0.1 });
 
     sock.onmessage?.({
       data: JSON.stringify({
-        type: 'joint_states',
+        protocol: 'hermes-ws-v1',
+        type: 'event',
+        channel: 'joint_states',
         payload: { name: ['coxa'], position: [0.25], velocity: [0], effort: [0] },
       }),
     });
 
     expect(JSON.parse(sock.sent[0] ?? '{}')).toEqual({
+      protocol: 'hermes-ws-v1',
+      type: 'auth',
+      token: 'tok-123',
+    });
+    expect(JSON.parse(sock.sent[1] ?? '{}')).toEqual({
+      protocol: 'hermes-ws-v1',
       type: 'subscribe',
       channel: 'joint_states',
+    });
+    expect(JSON.parse(sock.sent[2] ?? '{}')).toMatchObject({
+      protocol: 'hermes-ws-v1',
+      type: 'cmd_vel',
+      channel: 'cmd_vel',
     });
     expect(positions).toEqual([0.25]);
   });
