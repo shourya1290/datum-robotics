@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import goldenJson from '../../../docs/parity_golden.json';
 import {
   HEX_GAIT_PRESETS,
   createHexapodState,
@@ -35,8 +34,7 @@ interface GoldenData {
 }
 
 describe('Phase 8 TypeScript vs Python golden parity test', () => {
-  const goldenPath = resolve(__dirname, '../../../docs/parity_golden.json');
-  const golden = JSON.parse(readFileSync(goldenPath, 'utf-8')) as GoldenData;
+  const golden = goldenJson as unknown as GoldenData;
 
   it('matches Python gait foot positions within 1 mm across 3 gaits x 10 samples', () => {
     for (const sample of golden.gaitSamples) {
